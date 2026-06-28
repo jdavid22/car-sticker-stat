@@ -345,15 +345,11 @@
             <span class="val" id="textColorVal">#ffffff</span>
           </div>
           <div>
-            <div class="row" style="justify-content:space-between">
-              <span class="small">Stat title size</span><span class="val" id="statTitleSizeVal">3%</span>
-            </div>
+            <div class="small" style="margin-bottom:6px">Stat title size</div>
             <input id="statTitleSize" type="range" min="1" max="10" step="0.1" value="3">
           </div>
           <div>
-            <div class="row" style="justify-content:space-between">
-              <span class="small">Stat size</span><span class="val" id="statValSizeVal">8%</span>
-            </div>
+            <div class="small" style="margin-bottom:6px">Stat size</div>
             <input id="statValSize" type="range" min="2" max="24" step="0.1" value="8">
           </div>
         </div>
@@ -811,7 +807,6 @@
     });
     return isFinite(cap) ? cap/CW*100 : 100;
   }
-  const pct1 = v => String(+(+v).toFixed(1))+"%";
   function updateStatSliderRanges(){
     const items = getStatItems(); if(!items.length) return;
     const floor1 = x => Math.floor(x*10)/10;   // keep the 0.1 slider granularity
@@ -821,8 +816,6 @@
     ctrl.statTitleSize.max = tMax;
     if(+ctrl.statValSize.value > vMax) ctrl.statValSize.value = vMax;
     if(+ctrl.statTitleSize.value > tMax) ctrl.statTitleSize.value = tMax;
-    $("statValSizeVal").textContent = pct1(ctrl.statValSize.value);
-    $("statTitleSizeVal").textContent = pct1(ctrl.statTitleSize.value);
   }
 
   // ---------- layout (vertical card: route → stats → icon) ----------
@@ -1149,8 +1142,6 @@
   ctrl.bgOn.addEventListener("change",()=>$("bgRow").style.display=ctrl.bgOn.checked?"flex":"none");
   ctrl.textColor.addEventListener("input",()=>$("textColorVal").textContent=ctrl.textColor.value);
   ctrl.iconSize.addEventListener("input",()=>$("iconSizeVal").textContent=ctrl.iconSize.value+"%");
-  ctrl.statTitleSize.addEventListener("input",()=>$("statTitleSizeVal").textContent=pct1(ctrl.statTitleSize.value));
-  ctrl.statValSize.addEventListener("input",()=>$("statValSizeVal").textContent=pct1(ctrl.statValSize.value));
 
   function exportPNG(withBase){
     if(!hasContent()) return;
@@ -1287,8 +1278,6 @@
     $("bgRow").style.display = ctrl.bgOn.checked ? "flex" : "none";
     $("textColorVal").textContent = ctrl.textColor.value;
     $("iconSizeVal").textContent = ctrl.iconSize.value+"%";
-    $("statTitleSizeVal").textContent = pct1(ctrl.statTitleSize.value);
-    $("statValSizeVal").textContent = pct1(ctrl.statValSize.value);
     syncPanels();
   }
   function collectSettings(){
