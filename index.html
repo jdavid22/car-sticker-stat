@@ -47,6 +47,19 @@
   /* keep sections at their natural height so the rail scrolls instead of
      squishing them when everything is expanded */
   .rail > *{flex-shrink:0}
+  /* understated creator credit */
+  .credit{
+    display:block;
+    margin-top:8px;
+    text-align:center;
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.3px;
+    color:var(--ink-faint);
+    text-decoration:none;
+  }
+  .credit:hover{color:var(--ink-dim)}
   .brand{
     font-family:var(--mono);
     letter-spacing:.5px;
@@ -455,6 +468,8 @@
         <button class="btn ghost" id="resetAll" style="border-color:var(--bad);color:var(--bad)">Reset all settings</button>
       </div>
     </details>
+
+    <a class="credit" href="https://josiahmdavidson.com" target="_blank" rel="noopener">Built by Claude + Josiah in Illinois 🌽</a>
   </aside>
 
   <!-- STAGE -->
