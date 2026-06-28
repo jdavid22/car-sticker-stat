@@ -289,7 +289,7 @@
           <input id="glow" type="checkbox">
           <span class="small">Glow / outline</span>
         </label>
-        <div id="glowRow" style="display:none">
+        <div id="glowRow" style="display:none;flex-direction:column;gap:12px">
           <div class="row" style="gap:10px">
             <input id="glowColor" type="color" value="#ffffff">
             <div class="grow">
@@ -298,6 +298,22 @@
               </div>
               <input id="glowMul" type="range" min="11" max="40" value="22">
             </div>
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between">
+              <span class="small">Glow opacity</span><span class="val" id="glowOpacityVal">55%</span>
+            </div>
+            <input id="glowOpacity" type="range" min="0" max="100" value="55">
+          </div>
+          <label class="check">
+            <input id="glowBlur" type="checkbox">
+            <span class="small">Soft blur</span>
+          </label>
+          <div id="glowBlurRow" style="display:none">
+            <div class="row" style="justify-content:space-between">
+              <span class="small">Blur amount</span><span class="val" id="glowBlurAmtVal">6</span>
+            </div>
+            <input id="glowBlurAmt" type="range" min="1" max="40" value="6">
           </div>
         </div>
         <label class="check">
@@ -340,9 +356,15 @@
           </div>
           <div>
             <div class="row" style="justify-content:space-between">
-              <span class="small">Text size</span><span class="val" id="statsSizeVal">16%</span>
+              <span class="small">Stat title size</span><span class="val" id="statTitleSizeVal">3%</span>
             </div>
-            <input id="statsSize" type="range" min="6" max="40" value="16">
+            <input id="statTitleSize" type="range" min="1" max="10" value="3">
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between">
+              <span class="small">Stat size</span><span class="val" id="statValSizeVal">8%</span>
+            </div>
+            <input id="statValSize" type="range" min="2" max="24" value="8">
           </div>
         </div>
       </div>
@@ -485,10 +507,12 @@
 
   const ctrl = {
     lineColor:$("lineColor"), width:$("width"), glow:$("glow"),
-    glowColor:$("glowColor"), glowMul:$("glowMul"), dots:$("dots"),
+    glowColor:$("glowColor"), glowMul:$("glowMul"),
+    glowOpacity:$("glowOpacity"), glowBlur:$("glowBlur"), glowBlurAmt:$("glowBlurAmt"), dots:$("dots"),
     bgOn:$("bgOn"), bgColor:$("bgColor"), size:$("size"),
     routeOn:$("routeOn"), statsOn:$("statsOn"), iconOn:$("iconOn"),
-    units:$("units"), textColor:$("textColor"), statsSize:$("statsSize"),
+    units:$("units"), textColor:$("textColor"),
+    statTitleSize:$("statTitleSize"), statValSize:$("statValSize"),
     statLabel1:$("statLabel1"), statVal1:$("statVal1"),
     statLabel2:$("statLabel2"), statVal2:$("statVal2"),
     statLabel3:$("statLabel3"), statHours:$("statHours"), statMins:$("statMins"),
@@ -506,6 +530,10 @@
   let iconImgData = null; // its data-URL (for SVG embedding)
   // placement of the overlay card over a base image: {scale, cx, cy} or null (auto)
   let overlay = null;
+
+  // Placeholder route (decimated NYC → Redondo Beach “Cannonball Run”) shown
+  // instantly on load so the preview is populated without a network round-trip.
+  const PLACEHOLDER = { distance:4530302, duration:180695, coords:[[-73.9802,40.744],[-74.0221,40.7681],[-74.1028,40.8117],[-74.1956,40.8733],[-74.271,40.891],[-74.3632,40.8602],[-74.4891,40.8991],[-74.6848,40.8901],[-74.784,40.9247],[-74.9284,40.925],[-75.1015,40.9335],[-75.1875,40.9856],[-75.4013,41.0744],[-75.7118,41.0622],[-76.1478,41.0048],[-76.3965,41.0283],[-76.6776,40.9902],[-76.9611,41.0746],[-77.3176,41.0486],[-77.595,41.0084],[-77.909,41.0245],[-78.1596,40.9897],[-78.4187,41.0462],[-78.7769,41.1448],[-79.0437,41.168],[-79.2585,41.1761],[-79.3794,41.1801],[-79.5509,41.1847],[-79.7654,41.1801],[-80.1575,41.1985],[-80.519,41.1849],[-80.7419,41.1316],[-80.9466,41.2013],[-81.2481,41.2458],[-81.4678,41.2553],[-81.7561,41.3127],[-82.0722,41.3848],[-82.3794,41.3348],[-83.0089,41.3806],[-83.4676,41.5277],[-83.9882,41.5978],[-84.3444,41.5878],[-84.6776,41.6187],[-84.9754,41.7345],[-85.3435,41.749],[-85.6977,41.7472],[-86.0943,41.7318],[-86.4013,41.7447],[-86.6246,41.7048],[-86.9064,41.5892],[-87.198,41.5821],[-87.5171,41.575],[-87.781,41.5513],[-88.1368,41.5107],[-88.4566,41.3785],[-89.1132,41.366],[-89.5164,41.3896],[-89.8377,41.3894],[-90.4277,41.4544],[-90.5543,41.4487],[-90.6776,41.6024],[-91.1964,41.6572],[-91.6039,41.694],[-92.11,41.6928],[-92.579,41.696],[-93.1153,41.6815],[-93.6254,41.6496],[-94.0247,41.539],[-94.6614,41.4933],[-95.0933,41.4982],[-95.5211,41.5004],[-95.7026,41.3501],[-95.9399,41.2272],[-96.0897,41.2227],[-96.2648,41.0891],[-96.5733,40.8977],[-96.9417,40.8218],[-97.5718,40.8222],[-98.2285,40.8212],[-98.7587,40.7226],[-99.2862,40.6806],[-99.9025,40.8118],[-100.4184,41.0185],[-101.1345,41.1386],[-101.6939,41.1178],[-102.1513,41.0322],[-103.1321,40.6637],[-103.8322,40.2655],[-104.5367,40.11],[-104.8178,39.9135],[-104.9751,39.8218],[-105.1434,39.7729],[-105.2402,39.701],[-105.3671,39.7133],[-105.4435,39.7438],[-105.5184,39.7408],[-105.612,39.7654],[-105.7024,39.7055],[-105.8777,39.6931],[-106.0727,39.6246],[-106.1449,39.5126],[-106.2342,39.5628],[-106.2852,39.6309],[-106.3923,39.6446],[-106.4612,39.617],[-106.63,39.6563],[-106.775,39.6804],[-107.043,39.6476],[-107.1562,39.6051],[-107.2448,39.5575],[-107.3401,39.5593],[-107.5196,39.5669],[-107.9348,39.5011],[-108.2132,39.3143],[-108.2797,39.1956],[-108.3929,39.1169],[-108.6527,39.1095],[-108.9821,39.2074],[-109.3521,38.9774],[-110.011,38.9301],[-110.3674,38.9267],[-110.5395,38.9048],[-110.9247,38.8531],[-111.1365,38.8308],[-111.4375,38.757],[-111.5664,38.8794],[-111.7101,38.9102],[-111.9497,38.8794],[-112.2399,38.6036],[-112.4245,38.557],[-112.6157,38.4695],[-112.6435,38.1134],[-113.0882,37.6455],[-113.3681,37.2356],[-113.585,37.0785],[-113.8324,36.9255],[-114.1697,36.7659],[-114.5729,36.6619],[-115.1184,36.2255],[-115.1808,36.1067],[-115.4684,35.4616],[-116.2082,35.1377],[-117.0062,34.8878],[-117.3524,34.4628],[-117.4497,34.2553],[-117.6018,34.0681],[-117.8183,34.0638],[-118.025,34.0358],[-118.1211,33.8763],[-118.3262,33.8729],[-118.3835,33.8566],[-118.3969,33.8451]] };
 
   // ---------- geocode + route ----------
   // Primary geocoder: Nominatim (strict, address-grade).
@@ -759,15 +787,50 @@
     const w = _mctx.measureText(text).width;
     return w>maxW ? startPx*maxW/w : startPx;
   }
+  // Target font sizes as a % of card width, set independently by the two sliders.
+  function statTargets(CW){
+    return {
+      valF: CW * clamp(parseInt(ctrl.statValSize.value,10)||8, 2, 24)/100,
+      labF: CW * clamp(parseInt(ctrl.statTitleSize.value,10)||3, 1, 10)/100
+    };
+  }
   function statFonts(b, items){
     const colW = b.w/items.length, maxW = colW*0.86;
-    let valF = b.h*0.5, labF = b.h*0.17;
+    const t = statTargets(b.w);
+    let valF = t.valF, labF = t.labF;
     items.forEach(it=>{
-      valF = Math.min(valF, fitSize(it.value, "700", b.h*0.5, maxW));
-      if(it.label) labF = Math.min(labF, fitSize(it.label.toUpperCase(), "600", b.h*0.17, maxW));
+      valF = Math.min(valF, fitSize(it.value, "700", t.valF, maxW));
+      if(it.label) labF = Math.min(labF, fitSize(it.label.toUpperCase(), "600", t.labF, maxW));
     });
     const totalH = labF*1.5 + valF;
     return {valF, labF, colW, top: b.y + (b.h-totalH)/2};
+  }
+  // Largest font (% of card width) that still fits every column for the current
+  // content — used to cap the size sliders so their far-right handle is exactly
+  // the biggest size that renders (no dead travel where text stops growing).
+  function statFitPct(items, weight, getText){
+    if(!items.length) return 100;
+    const CW = clamp(parseInt(ctrl.size.value,10)||1080, 200, 6000);
+    const maxW = (CW/items.length)*0.86;
+    let cap = Infinity;
+    items.forEach(it=>{
+      const txt = getText(it); if(!txt) return;
+      _mctx.font = weight+" 100px "+SANS;
+      const w = _mctx.measureText(txt).width || 1;
+      cap = Math.min(cap, maxW*100/w);
+    });
+    return isFinite(cap) ? cap/CW*100 : 100;
+  }
+  function updateStatSliderRanges(){
+    const items = getStatItems(); if(!items.length) return;
+    const vMax = Math.max(2, Math.min(24, Math.floor(statFitPct(items, "700", it=>it.value))));
+    const tMax = Math.max(1, Math.min(10, Math.floor(statFitPct(items, "600", it=>it.label ? it.label.toUpperCase() : ""))));
+    ctrl.statValSize.max = vMax;
+    ctrl.statTitleSize.max = tMax;
+    if(+ctrl.statValSize.value > vMax) ctrl.statValSize.value = vMax;
+    if(+ctrl.statTitleSize.value > tMax) ctrl.statTitleSize.value = tMax;
+    $("statValSizeVal").textContent = ctrl.statValSize.value+"%";
+    $("statTitleSizeVal").textContent = ctrl.statTitleSize.value+"%";
   }
 
   // ---------- layout (vertical card: route → stats → icon) ----------
@@ -791,7 +854,8 @@
     }
     if(ctrl.statsOn.checked && getStatItems().length){
       if(blocks.length) y += gap;
-      const sh = CW * clamp(parseInt(ctrl.statsSize.value,10)||16, 6, 40)/100;
+      const t = statTargets(CW);
+      const sh = t.labF*1.6 + t.valF;
       blocks.push({type:"stats", x, y, w:CW, h:sh}); y += sh;
     }
     if(ctrl.iconOn.checked && (iconImg || currentIcon())){
@@ -831,8 +895,11 @@
     c.lineJoin="round"; c.lineCap="round";
     if(ctrl.glow.checked){
       const mul = parseInt(ctrl.glowMul.value,10)/10;
-      c.strokeStyle = hexA(ctrl.glowColor.value, 0.55);
+      const op = clamp(parseInt(ctrl.glowOpacity.value,10), 0, 100)/100;
+      if(ctrl.glowBlur.checked) c.filter = "blur("+(parseInt(ctrl.glowBlurAmt.value,10)||0)+"px)";
+      c.strokeStyle = hexA(ctrl.glowColor.value, op);
       c.lineWidth = lw*mul; strokePath(c, pts);
+      c.filter = "none";
     }
     c.strokeStyle = ctrl.lineColor.value; c.lineWidth = lw; strokePath(c, pts);
     if(ctrl.dots.checked && pts.length){
@@ -899,12 +966,14 @@
       c.drawImage(baseImg, 0,0, baseImg.naturalWidth, baseImg.naturalHeight); // 1:1, no crop
     }
     if(baseImg){
+      // Render the card to an offscreen canvas at native size first, then scale
+      // it onto the background. (ctx.filter blur is unreliable while a scale
+      // transform is active, so the glow blur must be drawn untransformed.)
       const ov = ensureOverlay(L, dims.W, dims.H);
-      c.save();
-      c.translate(ov.cx - L.W*ov.scale/2, ov.cy - L.H*ov.scale/2);
-      c.scale(ov.scale, ov.scale);
-      drawBlocks(c, L);
-      c.restore();
+      const oc = document.createElement("canvas");
+      oc.width = Math.max(1, Math.round(L.W)); oc.height = Math.max(1, Math.round(L.H));
+      drawBlocks(oc.getContext("2d"), L);
+      c.drawImage(oc, ov.cx - L.W*ov.scale/2, ov.cy - L.H*ov.scale/2, L.W*ov.scale, L.H*ov.scale);
     } else {
       drawBlocks(c, L);
     }
@@ -919,6 +988,7 @@
       updateExportState();
       return;
     }
+    updateStatSliderRanges();
     const L = composeLayout();
     const dims = canvasDims(L);
     canvas.width = dims.W; canvas.height = dims.H;
@@ -976,7 +1046,14 @@
     let s = "";
     if(ctrl.glow.checked){
       const mul = parseInt(ctrl.glowMul.value,10)/10;
-      s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.glowColor.value+'" stroke-opacity="0.55" stroke-width="'+r2(lw*mul)+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
+      const op = (clamp(parseInt(ctrl.glowOpacity.value,10), 0, 100)/100).toFixed(2);
+      let filterAttr = "";
+      if(ctrl.glowBlur.checked){
+        const std = parseInt(ctrl.glowBlurAmt.value,10)||0;
+        s += '  <defs><filter id="glowBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="'+std+'"/></filter></defs>\n';
+        filterAttr = ' filter="url(#glowBlur)"';
+      }
+      s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.glowColor.value+'" stroke-opacity="'+op+'" stroke-width="'+r2(lw*mul)+'" stroke-linecap="round" stroke-linejoin="round"'+filterAttr+'/>\n';
     }
     s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.lineColor.value+'" stroke-width="'+lw+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
     if(ctrl.dots.checked && pts.length){
@@ -1083,11 +1160,15 @@
   ctrl.lineColor.addEventListener("input",()=>$("lineColorVal").textContent=ctrl.lineColor.value);
   ctrl.width.addEventListener("input",()=>$("widthVal").textContent=ctrl.width.value+" px");
   ctrl.glowMul.addEventListener("input",()=>$("glowVal").textContent=(ctrl.glowMul.value/10).toFixed(1)+"×");
-  ctrl.glow.addEventListener("change",()=>$("glowRow").style.display=ctrl.glow.checked?"block":"none");
+  ctrl.glow.addEventListener("change",()=>$("glowRow").style.display=ctrl.glow.checked?"flex":"none");
+  ctrl.glowOpacity.addEventListener("input",()=>$("glowOpacityVal").textContent=ctrl.glowOpacity.value+"%");
+  ctrl.glowBlur.addEventListener("change",()=>$("glowBlurRow").style.display=ctrl.glowBlur.checked?"block":"none");
+  ctrl.glowBlurAmt.addEventListener("input",()=>$("glowBlurAmtVal").textContent=ctrl.glowBlurAmt.value);
   ctrl.bgOn.addEventListener("change",()=>$("bgRow").style.display=ctrl.bgOn.checked?"flex":"none");
   ctrl.textColor.addEventListener("input",()=>$("textColorVal").textContent=ctrl.textColor.value);
   ctrl.iconSize.addEventListener("input",()=>$("iconSizeVal").textContent=ctrl.iconSize.value+"%");
-  ctrl.statsSize.addEventListener("input",()=>$("statsSizeVal").textContent=ctrl.statsSize.value+"%");
+  ctrl.statTitleSize.addEventListener("input",()=>$("statTitleSizeVal").textContent=ctrl.statTitleSize.value+"%");
+  ctrl.statValSize.addEventListener("input",()=>$("statValSizeVal").textContent=ctrl.statValSize.value+"%");
 
   function exportPNG(withBase){
     if(!hasContent()) return;
@@ -1219,11 +1300,15 @@
     $("lineColorVal").textContent = ctrl.lineColor.value;
     $("widthVal").textContent = ctrl.width.value+" px";
     $("glowVal").textContent = (ctrl.glowMul.value/10).toFixed(1)+"×";
-    $("glowRow").style.display = ctrl.glow.checked ? "block" : "none";
+    $("glowRow").style.display = ctrl.glow.checked ? "flex" : "none";
+    $("glowOpacityVal").textContent = ctrl.glowOpacity.value+"%";
+    $("glowBlurRow").style.display = ctrl.glowBlur.checked ? "block" : "none";
+    $("glowBlurAmtVal").textContent = ctrl.glowBlurAmt.value;
     $("bgRow").style.display = ctrl.bgOn.checked ? "flex" : "none";
     $("textColorVal").textContent = ctrl.textColor.value;
     $("iconSizeVal").textContent = ctrl.iconSize.value+"%";
-    $("statsSizeVal").textContent = ctrl.statsSize.value+"%";
+    $("statTitleSizeVal").textContent = ctrl.statTitleSize.value+"%";
+    $("statValSizeVal").textContent = ctrl.statValSize.value+"%";
     syncPanels();
   }
   function collectSettings(){
@@ -1306,10 +1391,13 @@
   // snapshot the pristine defaults (used by "Reset all")
   const defaultSettings = collectSettings();
 
-  // initial paint, then auto-plot the default route so the page opens with
-  // the full composition (route + stats + icon) already showing.
+  // open with the placeholder route already drawn — no network round-trip
+  coords = PLACEHOLDER.coords;
+  meta = { distance: PLACEHOLDER.distance, duration: PLACEHOLDER.duration };
+  fillStatFields();
+  updateReadout();
+  hint.style.display = "none";
   render();
-  plot();
 })();
 </script>
 </body>
