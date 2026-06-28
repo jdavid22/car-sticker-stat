@@ -305,16 +305,6 @@
             </div>
             <input id="glowOpacity" type="range" min="0" max="100" value="55">
           </div>
-          <label class="check">
-            <input id="glowBlur" type="checkbox">
-            <span class="small">Soft blur</span>
-          </label>
-          <div id="glowBlurRow" style="display:none">
-            <div class="row" style="justify-content:space-between">
-              <span class="small">Blur amount</span><span class="val" id="glowBlurAmtVal">6</span>
-            </div>
-            <input id="glowBlurAmt" type="range" min="1" max="40" value="6">
-          </div>
         </div>
         <label class="check">
           <input id="dots" type="checkbox" checked>
@@ -358,13 +348,13 @@
             <div class="row" style="justify-content:space-between">
               <span class="small">Stat title size</span><span class="val" id="statTitleSizeVal">3%</span>
             </div>
-            <input id="statTitleSize" type="range" min="1" max="10" value="3">
+            <input id="statTitleSize" type="range" min="1" max="10" step="0.1" value="3">
           </div>
           <div>
             <div class="row" style="justify-content:space-between">
               <span class="small">Stat size</span><span class="val" id="statValSizeVal">8%</span>
             </div>
-            <input id="statValSize" type="range" min="2" max="24" value="8">
+            <input id="statValSize" type="range" min="2" max="24" step="0.1" value="8">
           </div>
         </div>
       </div>
@@ -508,7 +498,7 @@
   const ctrl = {
     lineColor:$("lineColor"), width:$("width"), glow:$("glow"),
     glowColor:$("glowColor"), glowMul:$("glowMul"),
-    glowOpacity:$("glowOpacity"), glowBlur:$("glowBlur"), glowBlurAmt:$("glowBlurAmt"), dots:$("dots"),
+    glowOpacity:$("glowOpacity"), dots:$("dots"),
     bgOn:$("bgOn"), bgColor:$("bgColor"), size:$("size"),
     routeOn:$("routeOn"), statsOn:$("statsOn"), iconOn:$("iconOn"),
     units:$("units"), textColor:$("textColor"),
@@ -790,8 +780,8 @@
   // Target font sizes as a % of card width, set independently by the two sliders.
   function statTargets(CW){
     return {
-      valF: CW * clamp(parseInt(ctrl.statValSize.value,10)||8, 2, 24)/100,
-      labF: CW * clamp(parseInt(ctrl.statTitleSize.value,10)||3, 1, 10)/100
+      valF: CW * clamp(parseFloat(ctrl.statValSize.value)||8, 2, 24)/100,
+      labF: CW * clamp(parseFloat(ctrl.statTitleSize.value)||3, 1, 10)/100
     };
   }
   function statFonts(b, items){
@@ -821,16 +811,18 @@
     });
     return isFinite(cap) ? cap/CW*100 : 100;
   }
+  const pct1 = v => String(+(+v).toFixed(1))+"%";
   function updateStatSliderRanges(){
     const items = getStatItems(); if(!items.length) return;
-    const vMax = Math.max(2, Math.min(24, Math.floor(statFitPct(items, "700", it=>it.value))));
-    const tMax = Math.max(1, Math.min(10, Math.floor(statFitPct(items, "600", it=>it.label ? it.label.toUpperCase() : ""))));
+    const floor1 = x => Math.floor(x*10)/10;   // keep the 0.1 slider granularity
+    const vMax = Math.max(2, Math.min(24, floor1(statFitPct(items, "700", it=>it.value))));
+    const tMax = Math.max(1, Math.min(10, floor1(statFitPct(items, "600", it=>it.label ? it.label.toUpperCase() : ""))));
     ctrl.statValSize.max = vMax;
     ctrl.statTitleSize.max = tMax;
     if(+ctrl.statValSize.value > vMax) ctrl.statValSize.value = vMax;
     if(+ctrl.statTitleSize.value > tMax) ctrl.statTitleSize.value = tMax;
-    $("statValSizeVal").textContent = ctrl.statValSize.value+"%";
-    $("statTitleSizeVal").textContent = ctrl.statTitleSize.value+"%";
+    $("statValSizeVal").textContent = pct1(ctrl.statValSize.value);
+    $("statTitleSizeVal").textContent = pct1(ctrl.statTitleSize.value);
   }
 
   // ---------- layout (vertical card: route → stats → icon) ----------
@@ -896,10 +888,8 @@
     if(ctrl.glow.checked){
       const mul = parseInt(ctrl.glowMul.value,10)/10;
       const op = clamp(parseInt(ctrl.glowOpacity.value,10), 0, 100)/100;
-      if(ctrl.glowBlur.checked) c.filter = "blur("+(parseInt(ctrl.glowBlurAmt.value,10)||0)+"px)";
       c.strokeStyle = hexA(ctrl.glowColor.value, op);
       c.lineWidth = lw*mul; strokePath(c, pts);
-      c.filter = "none";
     }
     c.strokeStyle = ctrl.lineColor.value; c.lineWidth = lw; strokePath(c, pts);
     if(ctrl.dots.checked && pts.length){
@@ -1047,13 +1037,7 @@
     if(ctrl.glow.checked){
       const mul = parseInt(ctrl.glowMul.value,10)/10;
       const op = (clamp(parseInt(ctrl.glowOpacity.value,10), 0, 100)/100).toFixed(2);
-      let filterAttr = "";
-      if(ctrl.glowBlur.checked){
-        const std = parseInt(ctrl.glowBlurAmt.value,10)||0;
-        s += '  <defs><filter id="glowBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="'+std+'"/></filter></defs>\n';
-        filterAttr = ' filter="url(#glowBlur)"';
-      }
-      s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.glowColor.value+'" stroke-opacity="'+op+'" stroke-width="'+r2(lw*mul)+'" stroke-linecap="round" stroke-linejoin="round"'+filterAttr+'/>\n';
+      s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.glowColor.value+'" stroke-opacity="'+op+'" stroke-width="'+r2(lw*mul)+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
     }
     s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.lineColor.value+'" stroke-width="'+lw+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
     if(ctrl.dots.checked && pts.length){
@@ -1162,13 +1146,11 @@
   ctrl.glowMul.addEventListener("input",()=>$("glowVal").textContent=(ctrl.glowMul.value/10).toFixed(1)+"×");
   ctrl.glow.addEventListener("change",()=>$("glowRow").style.display=ctrl.glow.checked?"flex":"none");
   ctrl.glowOpacity.addEventListener("input",()=>$("glowOpacityVal").textContent=ctrl.glowOpacity.value+"%");
-  ctrl.glowBlur.addEventListener("change",()=>$("glowBlurRow").style.display=ctrl.glowBlur.checked?"block":"none");
-  ctrl.glowBlurAmt.addEventListener("input",()=>$("glowBlurAmtVal").textContent=ctrl.glowBlurAmt.value);
   ctrl.bgOn.addEventListener("change",()=>$("bgRow").style.display=ctrl.bgOn.checked?"flex":"none");
   ctrl.textColor.addEventListener("input",()=>$("textColorVal").textContent=ctrl.textColor.value);
   ctrl.iconSize.addEventListener("input",()=>$("iconSizeVal").textContent=ctrl.iconSize.value+"%");
-  ctrl.statTitleSize.addEventListener("input",()=>$("statTitleSizeVal").textContent=ctrl.statTitleSize.value+"%");
-  ctrl.statValSize.addEventListener("input",()=>$("statValSizeVal").textContent=ctrl.statValSize.value+"%");
+  ctrl.statTitleSize.addEventListener("input",()=>$("statTitleSizeVal").textContent=pct1(ctrl.statTitleSize.value));
+  ctrl.statValSize.addEventListener("input",()=>$("statValSizeVal").textContent=pct1(ctrl.statValSize.value));
 
   function exportPNG(withBase){
     if(!hasContent()) return;
@@ -1302,13 +1284,11 @@
     $("glowVal").textContent = (ctrl.glowMul.value/10).toFixed(1)+"×";
     $("glowRow").style.display = ctrl.glow.checked ? "flex" : "none";
     $("glowOpacityVal").textContent = ctrl.glowOpacity.value+"%";
-    $("glowBlurRow").style.display = ctrl.glowBlur.checked ? "block" : "none";
-    $("glowBlurAmtVal").textContent = ctrl.glowBlurAmt.value;
     $("bgRow").style.display = ctrl.bgOn.checked ? "flex" : "none";
     $("textColorVal").textContent = ctrl.textColor.value;
     $("iconSizeVal").textContent = ctrl.iconSize.value+"%";
-    $("statTitleSizeVal").textContent = ctrl.statTitleSize.value+"%";
-    $("statValSizeVal").textContent = ctrl.statValSize.value+"%";
+    $("statTitleSizeVal").textContent = pct1(ctrl.statTitleSize.value);
+    $("statValSizeVal").textContent = pct1(ctrl.statValSize.value);
     syncPanels();
   }
   function collectSettings(){
