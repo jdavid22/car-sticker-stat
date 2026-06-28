@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route Plotter — directions to transparent overlay</title>
+<style>
+  :root{
+    --bg:#10141a;
+    --panel:#161c24;
+    --panel-2:#1b222c;
+    --line:#2a323d;
+    --line-soft:#222933;
+    --ink:#cdd6e2;
+    --ink-dim:#8c98a8;
+    --ink-faint:#5e6a78;
+    --accent:#ff5a3c;
+    --good:#3ddc97;
+    --bad:#ff6b6b;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.45;
+  }
+  .wrap{
+    display:grid;
+    grid-template-columns:360px 1fr;
+    min-height:100vh;
+  }
+  /* ---- left control rail ---- */
+  .rail{
+    border-right:1px solid var(--line);
+    background:var(--panel);
+    padding:20px 20px 28px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    overflow:auto;
+  }
+  .brand{
+    font-family:var(--mono);
+    letter-spacing:.5px;
+  }
+  .brand .t{font-size:13px;color:var(--ink)}
+  .brand .s{font-size:11px;color:var(--ink-faint);margin-top:3px}
+  .brand .bar{height:2px;background:var(--accent);width:34px;margin-top:10px}
+
+  label.fld{display:block}
+  .lbl{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.8px;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .lbl .pin{color:var(--ink-faint)}
+  input[type=text]{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    padding:9px 10px;
+    border-radius:6px;
+    font-family:var(--sans);
+    font-size:13px;
+  }
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .group{display:flex;flex-direction:column;gap:12px}
+
+  .btn{
+    width:100%;
+    border:1px solid var(--accent);
+    background:var(--accent);
+    color:#1a0f0a;
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    padding:11px;
+    border-radius:6px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.5;cursor:wait}
+
+  .status{
+    font-family:var(--mono);
+    font-size:11px;
+    min-height:16px;
+    color:var(--ink-dim);
+  }
+  .status.err{color:var(--bad)}
+  .status.ok{color:var(--good)}
+
+  .divider{height:1px;background:var(--line-soft);margin:2px 0}
+
+  .row{display:flex;gap:10px;align-items:center}
+  .row .grow{flex:1}
+  .small{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);letter-spacing:.6px;text-transform:uppercase}
+
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  input[type=color]{
+    width:38px;height:30px;padding:0;border:1px solid var(--line);
+    border-radius:6px;background:var(--panel-2);cursor:pointer;
+  }
+  input[type=number]{
+    width:72px;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--ink);padding:6px 8px;border-radius:6px;font-family:var(--mono);font-size:12px;
+  }
+  select{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    padding:6px 8px;border-radius:6px;font-family:var(--mono);font-size:12px;
+  }
+  .check{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .check input{accent-color:var(--accent);width:15px;height:15px}
+  .val{font-family:var(--mono);font-size:11px;color:var(--ink)}
+
+  .statline{display:flex;gap:8px;align-items:center}
+  .statline .lblIn{
+    width:42%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
+    padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:10.5px;
+    text-transform:uppercase;letter-spacing:.5px;
+  }
+  .statline .valIn{
+    flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    padding:7px 8px;border-radius:6px;font-size:13px;font-family:var(--sans);
+  }
+  .statline input:focus{outline:none;border-color:var(--accent)}
+  #statsPanel,#iconPanel{display:flex;flex-direction:column;gap:12px}
+
+  .exports{display:flex;gap:10px}
+  .btn.ghost{
+    background:transparent;color:var(--ink);border:1px solid var(--line);
+  }
+  .btn.ghost:hover{border-color:var(--accent);color:#fff}
+
+  .readout{
+    font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+    display:flex;gap:16px;flex-wrap:wrap;
+  }
+  .readout b{color:var(--ink);font-weight:600}
+
+  /* ---- right stage ---- */
+  .stage{
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+    padding:32px;
+    background:
+      radial-gradient(circle at 50% 0%, #161d27 0%, var(--bg) 60%);
+  }
+  .plotbed{
+    /* transparency checkerboard */
+    background-color:#0d1117;
+    background-image:
+      linear-gradient(45deg,#1b212b 25%,transparent 25%),
+      linear-gradient(-45deg,#1b212b 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#1b212b 75%),
+      linear-gradient(-45deg,transparent 75%,#1b212b 75%);
+    background-size:22px 22px;
+    background-position:0 0,0 11px,11px -11px,-11px 0;
+    border:1px solid var(--line);
+    border-radius:8px;
+    box-shadow:0 24px 60px -24px rgba(0,0,0,.7);
+    max-width:100%;max-height:100%;
+  }
+  #preview{display:block;max-width:78vw;max-height:78vh}
+  .stage .hint{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    font-family:var(--mono);font-size:12px;color:var(--ink-faint);
+    text-align:center;line-height:1.7;pointer-events:none;
+  }
+  .stage .corner{
+    position:absolute;font-family:var(--mono);font-size:10px;color:var(--ink-faint);
+    letter-spacing:1px;text-transform:uppercase;
+  }
+  .stage .corner.tl{top:14px;left:18px}
+  .stage .corner.br{bottom:14px;right:18px}
+
+  @media (max-width:820px){
+    .wrap{grid-template-columns:1fr}
+    .rail{border-right:none;border-bottom:1px solid var(--line)}
+    #preview{max-width:90vw;max-height:60vh}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- CONTROLS -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="t">ROUTE PLOTTER</div>
+      <div class="s">directions → transparent overlay</div>
+      <div class="bar"></div>
+    </div>
+
+    <div class="group">
+      <label class="fld">
+        <span class="lbl">Start <span class="pin">A</span></span>
+        <input id="from" type="text" placeholder="e.g. 123 Main St, Channahon, IL" autocomplete="off" value="O'Hare International Airport, Chicago, IL">
+      </label>
+      <label class="fld">
+        <span class="lbl">End <span class="pin">B</span></span>
+        <input id="to" type="text" placeholder="e.g. O'Hare International Airport" autocomplete="off" value="22901 W Winchester Dr, Channahon, IL 60410">
+      </label>
+      <button class="btn" id="go">Plot route</button>
+      <div class="status" id="status">Enter two addresses and plot.</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="group">
+      <div class="row">
+        <input id="lineColor" type="color" value="#ff5a3c">
+        <div class="grow">
+          <div class="small">Line color</div>
+        </div>
+        <span class="val" id="lineColorVal">#ff5a3c</span>
+      </div>
+
+      <div>
+        <div class="row" style="justify-content:space-between">
+          <span class="small">Line width</span><span class="val" id="widthVal">14 px</span>
+        </div>
+        <input id="width" type="range" min="1" max="60" value="14">
+      </div>
+
+      <label class="check">
+        <input id="glow" type="checkbox">
+        <span class="small">Glow / outline</span>
+      </label>
+      <div id="glowRow" style="display:none">
+        <div class="row" style="gap:10px">
+          <input id="glowColor" type="color" value="#ffffff">
+          <div class="grow">
+            <div class="row" style="justify-content:space-between">
+              <span class="small">Glow width</span><span class="val" id="glowVal">2.2×</span>
+            </div>
+            <input id="glowMul" type="range" min="11" max="40" value="22">
+          </div>
+        </div>
+      </div>
+
+      <label class="check">
+        <input id="dots" type="checkbox" checked>
+        <span class="small">Endpoint dots (A / B)</span>
+      </label>
+
+      <div class="divider"></div>
+
+      <label class="check">
+        <input id="bgOn" type="checkbox">
+        <span class="small">Solid background</span>
+      </label>
+      <div id="bgRow" class="row" style="display:none">
+        <input id="bgColor" type="color" value="#000000">
+        <span class="small">background fill</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <div class="small" style="margin-bottom:6px">Base image (overlay sits in front)</div>
+        <input id="baseFile" type="file" accept="image/*" style="font-size:11px;color:var(--ink-dim);max-width:100%">
+        <div class="row" style="justify-content:space-between;margin-top:6px">
+          <span class="small" id="baseInfo" style="color:var(--ink-faint);text-transform:none;letter-spacing:0"></span>
+          <button class="btn ghost" id="baseClear" style="display:none;width:auto;padding:5px 10px">Remove</button>
+        </div>
+        <div class="small" style="color:var(--ink-faint);text-transform:none;letter-spacing:0;margin-top:4px;line-height:1.5">
+          Drawn behind everything, scaled to cover the card.
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="small" style="margin-bottom:-4px">Layers</div>
+      <div class="row" style="gap:18px;flex-wrap:wrap">
+        <label class="check"><input id="routeOn" type="checkbox" checked><span class="small">Route</span></label>
+        <label class="check"><input id="statsOn" type="checkbox" checked><span class="small">Stats</span></label>
+        <label class="check"><input id="iconOn" type="checkbox" checked><span class="small">Icon</span></label>
+      </div>
+
+      <div id="statsPanel">
+        <div class="row" style="justify-content:space-between">
+          <span class="small">Units</span>
+          <select id="units">
+            <option value="metric">Metric · km · km/h</option>
+            <option value="imperial">Imperial · mi · mph</option>
+          </select>
+        </div>
+        <div class="statline">
+          <input class="lblIn" id="statLabel1" type="text" value="Distance">
+          <input class="valIn" id="statVal1" type="text" placeholder="—">
+        </div>
+        <div class="statline">
+          <input class="lblIn" id="statLabel2" type="text" value="Avg Speed">
+          <input class="valIn" id="statVal2" type="text" placeholder="—">
+        </div>
+        <div class="statline">
+          <input class="lblIn" id="statLabel3" type="text" value="Time">
+          <input class="valIn" id="statVal3" type="text" placeholder="add your time">
+        </div>
+        <div class="row" style="gap:10px">
+          <input id="textColor" type="color" value="#ffffff">
+          <div class="grow"><div class="small">Text color</div></div>
+          <span class="val" id="textColorVal">#ffffff</span>
+        </div>
+      </div>
+
+      <div id="iconPanel">
+        <div class="row" style="justify-content:space-between">
+          <span class="small">Icon</span>
+          <select id="iconSel"></select>
+        </div>
+        <div class="row" style="gap:10px">
+          <input id="iconColor" type="color" value="#ffffff">
+          <div class="grow">
+            <div class="row" style="justify-content:space-between">
+              <span class="small">Icon size</span><span class="val" id="iconSizeVal">14%</span>
+            </div>
+            <input id="iconSize" type="range" min="4" max="40" value="14">
+          </div>
+        </div>
+        <div>
+          <div class="small" style="margin-bottom:6px">Or upload your own icon</div>
+          <input id="iconFile" type="file" accept="image/*" style="font-size:11px;color:var(--ink-dim);max-width:100%">
+          <div class="row" style="justify-content:space-between;margin-top:6px">
+            <span class="small" id="iconInfo" style="color:var(--ink-faint);text-transform:none;letter-spacing:0"></span>
+            <button class="btn ghost" id="iconClear" style="display:none;width:auto;padding:5px 10px">Use built-in</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row" style="justify-content:space-between">
+        <span class="small">Output width (px)</span>
+        <input id="size" type="number" min="200" max="6000" step="20" value="1080">
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <span class="small">Padding</span>
+        <input id="pad" type="number" min="0" max="40" step="1" value="8">
+        <span class="val">%</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="readout" id="readout"></div>
+
+    <div class="small" style="color:var(--ink-faint);margin-bottom:-6px">Overlay only · transparent</div>
+    <div class="exports">
+      <button class="btn ghost" id="pngBtn" disabled>PNG</button>
+      <button class="btn ghost" id="svgBtn" disabled>SVG</button>
+    </div>
+    <div id="compRow" style="display:none;flex-direction:column;gap:10px">
+      <div class="small" style="color:var(--ink-faint);margin-bottom:-6px">Overlay + base image</div>
+      <div class="exports">
+        <button class="btn ghost" id="pngCompBtn">PNG</button>
+        <button class="btn ghost" id="svgCompBtn">SVG</button>
+      </div>
+    </div>
+
+    <div class="small" style="color:var(--ink-faint);line-height:1.7;margin-top:4px">
+      Geocoding: Nominatim (OSM) · Routing: OSRM.<br>
+      Free public services — fine for personal use, light rate limits apply.
+    </div>
+  </aside>
+
+  <!-- STAGE -->
+  <main class="stage">
+    <span class="corner tl" id="cornerDim">—</span>
+    <span class="corner br">transparent · png/svg</span>
+    <canvas id="preview" class="plotbed" width="900" height="600"></canvas>
+    <div class="hint" id="hint">no route yet<br>plot A → B to draw the path</div>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- elements ----------
+  const $ = id => document.getElementById(id);
+  const fromEl=$("from"), toEl=$("to"), goBtn=$("go"), statusEl=$("status");
+  const canvas=$("preview"), ctx=canvas.getContext("2d");
+  const hint=$("hint"), readout=$("readout"), cornerDim=$("cornerDim");
+  const pngBtn=$("pngBtn"), svgBtn=$("svgBtn");
+  const pngCompBtn=$("pngCompBtn"), svgCompBtn=$("svgCompBtn"), compRow=$("compRow");
+  const baseFile=$("baseFile"), baseClear=$("baseClear"), baseInfo=$("baseInfo");
+  const iconFile=$("iconFile"), iconClear=$("iconClear"), iconInfo=$("iconInfo");
+
+  const ctrl = {
+    lineColor:$("lineColor"), width:$("width"), glow:$("glow"),
+    glowColor:$("glowColor"), glowMul:$("glowMul"), dots:$("dots"),
+    bgOn:$("bgOn"), bgColor:$("bgColor"), size:$("size"), pad:$("pad"),
+    routeOn:$("routeOn"), statsOn:$("statsOn"), iconOn:$("iconOn"),
+    units:$("units"), textColor:$("textColor"),
+    statLabel1:$("statLabel1"), statVal1:$("statVal1"),
+    statLabel2:$("statLabel2"), statVal2:$("statVal2"),
+    statLabel3:$("statLabel3"), statVal3:$("statVal3"),
+    iconSel:$("iconSel"), iconColor:$("iconColor"), iconSize:$("iconSize")
+  };
+
+  const SANS = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+
+  // current route geometry: array of [lon,lat]
+  let coords = null;
+  let meta = null; // {distance, duration}
+  let baseImg = null;     // HTMLImageElement of uploaded backdrop
+  let baseImgData = null; // its data-URL (for SVG embedding)
+  let iconImg = null;     // uploaded custom icon image
+  let iconImgData = null; // its data-URL (for SVG embedding)
+
+  // ---------- geocode + route ----------
+  // Primary geocoder: Nominatim (strict, address-grade).
+  async function nominatim(q){
+    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(q);
+    const r = await fetch(url, {headers:{"Accept":"application/json"}});
+    if(!r.ok) return null;
+    const j = await r.json();
+    if(!j.length) return null;
+    return { lon:parseFloat(j[0].lon), lat:parseFloat(j[0].lat), label:j[0].display_name };
+  }
+
+  // Fallback geocoder: Photon (fuzzy, typo-tolerant, no strict rate limit).
+  async function photon(q){
+    const url = "https://photon.komoot.io/api/?limit=1&q=" + encodeURIComponent(q);
+    const r = await fetch(url);
+    if(!r.ok) return null;
+    const j = await r.json();
+    if(!j.features || !j.features.length) return null;
+    const f = j.features[0], p = f.properties || {};
+    const label = [p.name, p.street, p.city, p.state, p.country].filter(Boolean).join(", ");
+    return { lon:f.geometry.coordinates[0], lat:f.geometry.coordinates[1], label:label || q };
+  }
+
+  // Build progressively looser variants of a query so we still land *near*
+  // the target when the exact address can't be resolved.
+  function simplify(q){
+    const out = [];
+    const noNum = q.replace(/^\s*#?\s*\d+[a-zA-Z]?\s+/, ""); // drop leading house number
+    if(noNum !== q) out.push(noNum);
+    const parts = q.split(",").map(s=>s.trim()).filter(Boolean);
+    for(let i=1; i<parts.length; i++) out.push(parts.slice(i).join(", ")); // drop earlier segments → city/state
+    return [...new Set(out)].filter(s => s && s !== q);
+  }
+
+  // Resolve a query to a point, getting as close as possible.
+  // Returns {lon,lat,label,approx}. `approx` = true when we had to relax.
+  async function geocode(q){
+    let hit = await nominatim(q);
+    if(hit) return { ...hit, approx:false };
+
+    hit = await photon(q);
+    if(hit) return { ...hit, approx:true };
+
+    for(const v of simplify(q)){
+      await sleep(1100);            // stay polite to Nominatim (≈1 req/s)
+      hit = await nominatim(v);
+      if(hit) return { ...hit, approx:true, used:v };
+      hit = await photon(v);
+      if(hit) return { ...hit, approx:true, used:v };
+    }
+    throw new Error("no match for: " + q);
+  }
+
+  async function routeBetween(a,b){
+    const url = "https://router.project-osrm.org/route/v1/driving/"
+      + a.lon+","+a.lat+";"+b.lon+","+b.lat
+      + "?overview=full&geometries=geojson";
+    const r = await fetch(url);
+    if(!r.ok) throw new Error("router HTTP "+r.status);
+    const j = await r.json();
+    if(j.code!=="Ok" || !j.routes || !j.routes.length) throw new Error("no route found");
+    const rt = j.routes[0];
+    return { coords: rt.geometry.coordinates, distance: rt.distance, duration: rt.duration };
+  }
+
+  function setStatus(msg, kind){
+    statusEl.textContent = msg;
+    statusEl.className = "status" + (kind ? " "+kind : "");
+  }
+
+  async function plot(){
+    const f = fromEl.value.trim(), t = toEl.value.trim();
+    if(!f || !t){ setStatus("Both start and end are required.", "err"); return; }
+    goBtn.disabled = true;
+    try{
+      setStatus("Geocoding start…");
+      const A = await geocode(f);
+      await sleep(1100);              // be polite to Nominatim (≈1 req/s)
+      setStatus("Geocoding end…");
+      const B = await geocode(t);
+      setStatus("Requesting directions…");
+      const res = await routeBetween(A, B);
+      coords = res.coords;
+      meta = { distance:res.distance, duration:res.duration };
+      const approx = [A.approx && "start", B.approx && "end"].filter(Boolean);
+      if(approx.length){
+        setStatus("Route ready · approximate "+approx.join(" & ")+" (nearest match used)", "ok");
+      }else{
+        setStatus("Route ready · "+coords.length+" points", "ok");
+      }
+      hint.style.display = "none";
+      fillStatFields();
+      render();
+      updateReadout();
+    }catch(e){
+      setStatus(e.message || String(e), "err");
+    }finally{
+      goBtn.disabled = false;
+    }
+  }
+  const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+  // ---------- small utils ----------
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function hexA(hex, a){
+    const h=hex.replace("#","");
+    const n=parseInt(h.length===3 ? h.split("").map(c=>c+c).join("") : h,16);
+    return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+  }
+  function escapeXML(s){
+    return String(s).replace(/[<>&"']/g, c =>
+      ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  const r2 = n => Number(n.toFixed(2));
+
+  // ---------- projection (Web Mercator) ----------
+  function mercX(lon){ return lon * Math.PI/180; }
+  function mercY(lat){ return Math.log(Math.tan(Math.PI/4 + (lat*Math.PI/180)/2)); }
+
+  function routeBounds(){
+    const xs = coords.map(c=>mercX(c[0])), ys = coords.map(c=>mercY(c[1]));
+    return {minX:Math.min(...xs), maxX:Math.max(...xs), minY:Math.min(...ys), maxY:Math.max(...ys)};
+  }
+  function routeAspect(){
+    const b = routeBounds();
+    return ((b.maxX-b.minX)||1e-9) / ((b.maxY-b.minY)||1e-9);
+  }
+  // Project route into a box (bw × bh) with fractional inner padding,
+  // returned in box-local coords (origin at the box top-left).
+  function projectBox(bw, bh, padFrac){
+    const b = routeBounds();
+    const spanX=(b.maxX-b.minX)||1e-9, spanY=(b.maxY-b.minY)||1e-9;
+    const padX=bw*padFrac, padY=bh*padFrac;
+    const scale=Math.min((bw-2*padX)/spanX, (bh-2*padY)/spanY);
+    const usedW=spanX*scale, usedH=spanY*scale;
+    const offX=(bw-usedW)/2, offY=(bh-usedH)/2;
+    return coords.map(c=>[offX+(mercX(c[0])-b.minX)*scale, offY+(b.maxY-mercY(c[1]))*scale]);
+  }
+
+  // ---------- icon library (line-art, stroked in the chosen icon color) ----------
+  const P = d => ({type:"path", d});
+  const ICONS = [
+    {id:"tire", name:"Tire", vb:[256,256], sw:12, shapes:[
+      P("M30 92H78"),
+      P("M18 122H70"),
+      P("M34 152H82"),
+      P("M96 64C132 56 170 78 180 116C190 154 166 192 128 198C92 204 58 182 50 146C42 108 60 72 96 64Z"),
+      P("M105 84C130 80 154 96 160 122C166 148 150 174 124 180C98 186 74 170 68 144C62 118 78 90 105 84Z"),
+      P("M114 112L122 142L146 126L114 112Z"),
+      P("M92 98L110 122"),
+      P("M90 162L112 142"),
+      P("M148 158L132 138")
+    ]},
+    {id:"road", name:"Road", vb:[256,256], sw:12, shapes:[
+      P("M78 212C92 178 112 148 130 122C150 92 168 68 188 44"),
+      P("M178 212C166 174 158 144 160 116C162 88 174 64 198 44"),
+      P("M139 186C145 172 150 158 154 144"),
+      P("M157 116C162 104 167 92 174 80")
+    ]},
+    {id:"car", name:"Car", vb:[320,180], sw:10, shapes:[
+      P("M34 112C38 84 58 70 94 68L126 42H202C232 46 256 62 278 92"),
+      P("M48 120H82"),
+      P("M130 120H216"),
+      P("M258 120H288"),
+      P("M76 68L54 48"),
+      P("M232 68L256 48"),
+      P("M98 68C112 54 124 46 142 44"),
+      P("M154 44L176 70"),
+      P("M44 112L32 138H76"),
+      P("M288 112L300 138H250"),
+      P("M92 138C92 154 80 166 64 166C48 166 36 154 36 138C36 122 48 110 64 110C80 110 92 122 92 138Z"),
+      P("M284 138C284 154 272 166 256 166C240 166 228 154 228 138C228 122 240 110 256 110C272 110 284 122 284 138Z"),
+      P("M124 88L200 88"),
+      P("M116 116L142 100")
+    ]}
+  ];
+  function currentIcon(){
+    if(iconImg) return null;
+    return ICONS.find(i=>i.id===ctrl.iconSel.value) || ICONS[0];
+  }
+
+  // ---------- stats ----------
+  function autoStats(){
+    if(!meta) return null;
+    const imperial = ctrl.units.value === "imperial";
+    const dist = imperial ? meta.distance/1609.344 : meta.distance/1000;
+    const distU = imperial ? "mi" : "km";
+    const hrs = meta.duration/3600;
+    const speed = hrs>0 ? dist/hrs : 0;
+    const spdU = imperial ? "mph" : "km/h";
+    const min = Math.round(meta.duration/60);
+    const h = Math.floor(min/60), m = min%60;
+    return {
+      distance: (dist>=100?dist.toFixed(0):dist.toFixed(1))+" "+distU,
+      speed: (speed>=100?speed.toFixed(0):speed.toFixed(1))+" "+spdU,
+      time: h ? (h+"h "+m+"m") : (m+"m")
+    };
+  }
+  function fillStatFields(){
+    const s = autoStats(); if(!s) return;
+    ctrl.statVal1.value = s.distance;
+    ctrl.statVal2.value = s.speed;
+    ctrl.statVal3.value = s.time;
+  }
+  function getStatItems(){
+    const rows = [[ctrl.statLabel1,ctrl.statVal1],[ctrl.statLabel2,ctrl.statVal2],[ctrl.statLabel3,ctrl.statVal3]];
+    const out = [];
+    rows.forEach(([l,v])=>{
+      const val = v.value.trim();
+      if(val) out.push({label:l.value.trim(), value:val});
+    });
+    return out;
+  }
+  // Resolve uniform value/label font sizes that fit each column.
+  const _mctx = document.createElement("canvas").getContext("2d");
+  function fitSize(text, weight, startPx, maxW){
+    _mctx.font = weight+" "+startPx+"px "+SANS;
+    const w = _mctx.measureText(text).width;
+    return w>maxW ? startPx*maxW/w : startPx;
+  }
+  function statFonts(b, items){
+    const colW = b.w/items.length, maxW = colW*0.86;
+    let valF = b.h*0.5, labF = b.h*0.17;
+    items.forEach(it=>{
+      valF = Math.min(valF, fitSize(it.value, "700", b.h*0.5, maxW));
+      if(it.label) labF = Math.min(labF, fitSize(it.label.toUpperCase(), "600", b.h*0.17, maxW));
+    });
+    const totalH = labF*1.5 + valF;
+    return {valF, labF, colW, top: b.y + (b.h-totalH)/2};
+  }
+
+  // ---------- layout (vertical card: route → stats → icon) ----------
+  function hasContent(){
+    return !!((ctrl.routeOn.checked && coords) ||
+              (ctrl.statsOn.checked && getStatItems().length) ||
+              (ctrl.iconOn.checked && (iconImg || currentIcon())) ||
+              baseImg);
+  }
+  function composeLayout(){
+    const CW = clamp(parseInt(ctrl.size.value,10)||1080, 200, 6000);
+    const margin = CW * clamp(parseInt(ctrl.pad.value,10)||0, 0, 40)/100;
+    const gap = CW * 0.045;
+    const blocks = [];
+    let y = margin;
+    const x = margin;
+
+    if(ctrl.routeOn.checked && coords){
+      const rh = clamp(CW/routeAspect(), CW*0.4, CW*1.3);
+      blocks.push({type:"route", x, y, w:CW, h:rh}); y += rh;
+    }
+    if(ctrl.statsOn.checked && getStatItems().length){
+      if(blocks.length) y += gap;
+      const sh = CW*0.16;
+      blocks.push({type:"stats", x, y, w:CW, h:sh}); y += sh;
+    }
+    if(ctrl.iconOn.checked && (iconImg || currentIcon())){
+      if(blocks.length) y += gap;
+      const ih = CW * clamp(parseInt(ctrl.iconSize.value,10)||14, 4, 40)/100;
+      blocks.push({type:"icon", x, y, w:CW, h:ih}); y += ih;
+    }
+    return {W:CW + 2*margin, H:y + margin, blocks, CW};
+  }
+
+  // ---------- drawing helpers ----------
+  function strokePath(c, pts){
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke();
+  }
+  function dot(c, p, r, fill){
+    c.beginPath(); c.arc(p[0],p[1],r,0,Math.PI*2);
+    c.fillStyle=fill; c.fill();
+    c.lineWidth=Math.max(r*0.4,2); c.strokeStyle="rgba(0,0,0,.35)"; c.stroke();
+  }
+  function drawCover(c, img, x, y, w, h){ // object-fit: cover
+    const ir=img.naturalWidth/img.naturalHeight, br=w/h;
+    let dw,dh;
+    if(ir>br){ dh=h; dw=h*ir; } else { dw=w; dh=w/ir; }
+    c.drawImage(img, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
+  }
+  function drawContain(c, img, x, y, w, h){ // object-fit: contain
+    const ir=img.naturalWidth/img.naturalHeight, br=w/h;
+    let dw,dh;
+    if(ir>br){ dw=w; dh=w/ir; } else { dh=h; dw=h*ir; }
+    c.drawImage(img, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
+  }
+
+  function drawRouteBlock(c, b){
+    const pts = projectBox(b.w, b.h, 0.04).map(p=>[p[0]+b.x, p[1]+b.y]);
+    const lw = parseInt(ctrl.width.value,10);
+    c.lineJoin="round"; c.lineCap="round";
+    if(ctrl.glow.checked){
+      const mul = parseInt(ctrl.glowMul.value,10)/10;
+      c.strokeStyle = hexA(ctrl.glowColor.value, 0.55);
+      c.lineWidth = lw*mul; strokePath(c, pts);
+    }
+    c.strokeStyle = ctrl.lineColor.value; c.lineWidth = lw; strokePath(c, pts);
+    if(ctrl.dots.checked && pts.length){
+      const rr = Math.max(lw*1.5, 6);
+      dot(c, pts[0], rr, "#3ddc97");
+      dot(c, pts[pts.length-1], rr, "#ff5a3c");
+    }
+  }
+  function drawStatsBlock(c, b){
+    const items = getStatItems(); if(!items.length) return;
+    const color = ctrl.textColor.value;
+    const {valF, labF, colW, top} = statFonts(b, items);
+    c.textAlign = "center"; c.textBaseline = "top";
+    items.forEach((it,i)=>{
+      const cx = b.x + colW*(i+0.5);
+      if(it.label){
+        c.fillStyle = hexA(color, 0.7);
+        c.font = "600 "+labF+"px "+SANS;
+        c.fillText(it.label.toUpperCase(), cx, top);
+      }
+      c.fillStyle = color;
+      c.font = "700 "+valF+"px "+SANS;
+      c.fillText(it.value, cx, top + labF*1.5);
+    });
+  }
+  function drawIconBlock(c, b){
+    if(iconImg){ drawContain(c, iconImg, b.x, b.y, b.w, b.h); return; }
+    const ic = currentIcon(); if(!ic) return;
+    const [vw,vh] = ic.vb;
+    const s = Math.min(b.w/vw, b.h/vh);
+    c.save();
+    c.translate(b.x+(b.w-vw*s)/2, b.y+(b.h-vh*s)/2); c.scale(s,s);
+    c.strokeStyle = ctrl.iconColor.value; c.fillStyle = ctrl.iconColor.value;
+    c.lineWidth = ic.sw||4; c.lineJoin="round"; c.lineCap="round";
+    ic.shapes.forEach(sh=>{
+      c.setLineDash(sh.dash||[]);
+      if(sh.type==="path"){ const p=new Path2D(sh.d); sh.fill ? c.fill(p) : c.stroke(p); }
+      else if(sh.type==="circle"){ c.beginPath(); c.arc(sh.c[0],sh.c[1],sh.c[2],0,Math.PI*2); sh.fill ? c.fill() : c.stroke(); }
+      else if(sh.type==="line"){ c.beginPath(); c.moveTo(sh.p[0],sh.p[1]); c.lineTo(sh.p[2],sh.p[3]); c.stroke(); }
+    });
+    c.setLineDash([]);
+    c.restore();
+  }
+
+  function drawCard(c, L, opts){
+    opts = opts || {};
+    c.clearRect(0,0,L.W,L.H);
+    if(ctrl.bgOn.checked){ c.fillStyle = ctrl.bgColor.value; c.fillRect(0,0,L.W,L.H); }
+    if(opts.withBase && baseImg) drawCover(c, baseImg, 0,0,L.W,L.H);
+    L.blocks.forEach(b=>{
+      if(b.type==="route") drawRouteBlock(c,b);
+      else if(b.type==="stats") drawStatsBlock(c,b);
+      else if(b.type==="icon") drawIconBlock(c,b);
+    });
+  }
+
+  // ---------- render to on-screen canvas ----------
+  function render(){
+    if(!hasContent()){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      hint.style.display = "block";
+      cornerDim.textContent = "—";
+      updateExportState();
+      return;
+    }
+    const L = composeLayout();
+    canvas.width = Math.round(L.W); canvas.height = Math.round(L.H);
+    drawCard(ctx, L, {withBase:true});
+    hint.style.display = "none";
+    cornerDim.textContent = Math.round(L.W)+" × "+Math.round(L.H);
+    updateExportState();
+  }
+
+  function updateExportState(){
+    const ok = hasContent();
+    pngBtn.disabled = !ok; svgBtn.disabled = !ok;
+    compRow.style.display = baseImg ? "flex" : "none";
+  }
+
+  function updateReadout(){
+    if(!meta){ readout.innerHTML=""; return; }
+    const mi = (meta.distance/1609.344);
+    const km = (meta.distance/1000);
+    const min = Math.round(meta.duration/60);
+    const hrs = Math.floor(min/60), rem = min%60;
+    const dur = hrs ? hrs+"h "+rem+"m" : min+"m";
+    readout.innerHTML =
+      "<span><b>"+mi.toFixed(1)+"</b> mi</span>"+
+      "<span><b>"+km.toFixed(1)+"</b> km</span>"+
+      "<span>≈ <b>"+dur+"</b> drive</span>";
+  }
+
+  // ---------- SVG export (mirrors the card) ----------
+  function svgRoute(b){
+    const pts = projectBox(b.w, b.h, 0.04).map(p=>[p[0]+b.x, p[1]+b.y]);
+    const lw = parseInt(ctrl.width.value,10);
+    const d = "M " + pts.map(p=>r2(p[0])+" "+r2(p[1])).join(" L ");
+    let s = "";
+    if(ctrl.glow.checked){
+      const mul = parseInt(ctrl.glowMul.value,10)/10;
+      s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.glowColor.value+'" stroke-opacity="0.55" stroke-width="'+r2(lw*mul)+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
+    }
+    s += '  <path d="'+d+'" fill="none" stroke="'+ctrl.lineColor.value+'" stroke-width="'+lw+'" stroke-linecap="round" stroke-linejoin="round"/>\n';
+    if(ctrl.dots.checked && pts.length){
+      const rr = Math.max(lw*1.5,6), a=pts[0], z=pts[pts.length-1];
+      s += '  <circle cx="'+r2(a[0])+'" cy="'+r2(a[1])+'" r="'+rr+'" fill="#3ddc97"/>\n';
+      s += '  <circle cx="'+r2(z[0])+'" cy="'+r2(z[1])+'" r="'+rr+'" fill="#ff5a3c"/>\n';
+    }
+    return s;
+  }
+  function svgStats(b){
+    const items = getStatItems(); if(!items.length) return "";
+    const color = ctrl.textColor.value;
+    const {valF, labF, colW, top} = statFonts(b, items);
+    let s = "";
+    items.forEach((it,i)=>{
+      const cx = b.x + colW*(i+0.5);
+      if(it.label){
+        s += '  <text x="'+r2(cx)+'" y="'+r2(top)+'" text-anchor="middle" dominant-baseline="hanging" '+
+             'font-family="'+SANS.replace(/"/g,"'")+'" font-weight="600" font-size="'+r2(labF)+'" '+
+             'fill="'+color+'" fill-opacity="0.7" letter-spacing="1">'+escapeXML(it.label.toUpperCase())+'</text>\n';
+      }
+      s += '  <text x="'+r2(cx)+'" y="'+r2(top+labF*1.5)+'" text-anchor="middle" dominant-baseline="hanging" '+
+           'font-family="'+SANS.replace(/"/g,"'")+'" font-weight="700" font-size="'+r2(valF)+'" '+
+           'fill="'+color+'">'+escapeXML(it.value)+'</text>\n';
+    });
+    return s;
+  }
+  function svgIcon(b){
+    if(iconImg && iconImgData){
+      const ir=iconImg.naturalWidth/iconImg.naturalHeight, br=b.w/b.h;
+      let dw,dh;
+      if(ir>br){ dw=b.w; dh=b.w/ir; } else { dh=b.h; dw=b.h*ir; }
+      return '  <image x="'+r2(b.x+(b.w-dw)/2)+'" y="'+r2(b.y+(b.h-dh)/2)+'" width="'+r2(dw)+'" height="'+r2(dh)+'" href="'+iconImgData+'"/>\n';
+    }
+    const ic = currentIcon(); if(!ic) return "";
+    const [vw,vh] = ic.vb;
+    const s = Math.min(b.w/vw, b.h/vh);
+    const ox = b.x+(b.w-vw*s)/2, oy = b.y+(b.h-vh*s)/2;
+    const col = ctrl.iconColor.value;
+    let out = '  <g transform="translate('+r2(ox)+' '+r2(oy)+') scale('+r2(s)+')" stroke="'+col+'" stroke-width="'+(ic.sw||4)+'" fill="none" stroke-linecap="round" stroke-linejoin="round">\n';
+    ic.shapes.forEach(sh=>{
+      const da = sh.dash ? ' stroke-dasharray="'+sh.dash.join(',')+'"' : '';
+      const fl = sh.fill ? ' fill="'+col+'"' : '';
+      if(sh.type==="path") out += '    <path d="'+sh.d+'"'+fl+da+'/>\n';
+      else if(sh.type==="circle") out += '    <circle cx="'+sh.c[0]+'" cy="'+sh.c[1]+'" r="'+sh.c[2]+'"'+fl+da+'/>\n';
+      else if(sh.type==="line") out += '    <line x1="'+sh.p[0]+'" y1="'+sh.p[1]+'" x2="'+sh.p[2]+'" y2="'+sh.p[3]+'"'+da+'/>\n';
+    });
+    out += '  </g>\n';
+    return out;
+  }
+  function buildSVG(withBase){
+    const L = composeLayout();
+    const W=r2(L.W), H=r2(L.H);
+    let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">\n';
+    if(ctrl.bgOn.checked) svg += '  <rect width="'+W+'" height="'+H+'" fill="'+ctrl.bgColor.value+'"/>\n';
+    if(withBase && baseImgData) svg += '  <image x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="xMidYMid slice" href="'+baseImgData+'"/>\n';
+    L.blocks.forEach(b=>{
+      if(b.type==="route") svg += svgRoute(b);
+      else if(b.type==="stats") svg += svgStats(b);
+      else if(b.type==="icon") svg += svgIcon(b);
+    });
+    svg += '</svg>\n';
+    return svg;
+  }
+
+  function download(filename, blob){
+    const url = URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+    a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  }
+
+  // ---------- wiring ----------
+  goBtn.addEventListener("click", plot);
+  [fromEl,toEl].forEach(el=>el.addEventListener("keydown",e=>{ if(e.key==="Enter") plot(); }));
+
+  // populate the car-icon dropdown
+  ICONS.forEach(ic=>{
+    const o = document.createElement("option");
+    o.value = ic.id; o.textContent = ic.name;
+    ctrl.iconSel.appendChild(o);
+  });
+
+  // live-update controls (any change re-renders the card)
+  ["input","change"].forEach(ev=>{
+    Object.values(ctrl).forEach(c=>{
+      c.addEventListener(ev, render);
+    });
+  });
+
+  // units change → refresh auto stat values (distance + speed)
+  ctrl.units.addEventListener("change", ()=>{ if(meta){ fillStatFields(); render(); } });
+
+  // panel show/hide follows the layer toggles
+  function syncPanels(){
+    $("statsPanel").style.display = ctrl.statsOn.checked ? "flex" : "none";
+    $("iconPanel").style.display  = ctrl.iconOn.checked  ? "flex" : "none";
+  }
+  ctrl.statsOn.addEventListener("change", syncPanels);
+  ctrl.iconOn.addEventListener("change", syncPanels);
+  syncPanels();
+
+  // little label syncs
+  ctrl.lineColor.addEventListener("input",()=>$("lineColorVal").textContent=ctrl.lineColor.value);
+  ctrl.width.addEventListener("input",()=>$("widthVal").textContent=ctrl.width.value+" px");
+  ctrl.glowMul.addEventListener("input",()=>$("glowVal").textContent=(ctrl.glowMul.value/10).toFixed(1)+"×");
+  ctrl.glow.addEventListener("change",()=>$("glowRow").style.display=ctrl.glow.checked?"block":"none");
+  ctrl.bgOn.addEventListener("change",()=>$("bgRow").style.display=ctrl.bgOn.checked?"flex":"none");
+  ctrl.textColor.addEventListener("input",()=>$("textColorVal").textContent=ctrl.textColor.value);
+  ctrl.iconSize.addEventListener("input",()=>$("iconSizeVal").textContent=ctrl.iconSize.value+"%");
+
+  function exportPNG(withBase){
+    if(!hasContent()) return;
+    const L = composeLayout();
+    const c = document.createElement("canvas");
+    c.width = Math.round(L.W); c.height = Math.round(L.H);
+    drawCard(c.getContext("2d"), L, {withBase});
+    c.toBlob(b=>{ if(b) download(withBase?"route-card.png":"route-overlay.png", b); }, "image/png");
+  }
+  function exportSVG(withBase){
+    if(!hasContent()) return;
+    const blob = new Blob([buildSVG(withBase)], {type:"image/svg+xml"});
+    download(withBase?"route-card.svg":"route-overlay.svg", blob);
+  }
+
+  pngBtn.addEventListener("click", ()=>exportPNG(false));
+  svgBtn.addEventListener("click", ()=>exportSVG(false));
+  pngCompBtn.addEventListener("click", ()=>exportPNG(true));
+  svgCompBtn.addEventListener("click", ()=>exportSVG(true));
+
+  // ---------- base image upload ----------
+  function loadBaseImage(file){
+    if(!file){ return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        baseImg = img;
+        baseImgData = reader.result;
+        baseInfo.textContent = file.name + " · " + img.naturalWidth + "×" + img.naturalHeight;
+        baseClear.style.display = "inline-block";
+        compRow.style.display = "flex";
+        hint.style.display = "none";
+        render();
+      };
+      img.onerror = () => setStatus("Could not load that image.", "err");
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  baseFile.addEventListener("change", e => loadBaseImage(e.target.files && e.target.files[0]));
+  baseClear.addEventListener("click", ()=>{
+    baseImg = null; baseImgData = null;
+    baseFile.value = "";
+    baseInfo.textContent = "";
+    baseClear.style.display = "none";
+    render();
+  });
+
+  // ---------- custom icon upload ----------
+  function loadIconImage(file){
+    if(!file){ return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        iconImg = img;
+        iconImgData = reader.result;
+        iconInfo.textContent = file.name;
+        iconClear.style.display = "inline-block";
+        render();
+      };
+      img.onerror = () => setStatus("Could not load that icon.", "err");
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  iconFile.addEventListener("change", e => loadIconImage(e.target.files && e.target.files[0]));
+  iconClear.addEventListener("click", ()=>{
+    iconImg = null; iconImgData = null;
+    iconFile.value = "";
+    iconInfo.textContent = "";
+    iconClear.style.display = "none";
+    render();
+  });
+
+  // initial paint
+  render();
+})();
+</script>
+</body>
+</html>
