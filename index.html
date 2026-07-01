@@ -1348,7 +1348,11 @@
     const reader = new FileReader();
     reader.onload = () => {
       let obj; try{ obj = JSON.parse(reader.result); }catch(e){ setStatus("That isn't a valid settings file.", "err"); return; }
-      applySettings(obj, ()=>setStatus("Settings imported.", "ok"));
+      applySettings(obj, ()=>{
+        setStatus("Settings imported.", "ok");
+        // auto-plot the imported addresses so the route shows without a manual click
+        if(fromEl.value.trim() && toEl.value.trim()) plot();
+      });
     };
     reader.readAsText(file);
   }
