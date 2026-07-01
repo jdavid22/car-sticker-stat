@@ -153,25 +153,24 @@
   details.sec[open]>summary{border-bottom:1px solid var(--line-soft)}
   details.sec .body{padding:14px 13px;display:flex;flex-direction:column;gap:12px}
 
-  .statline{display:flex;gap:8px;align-items:center}
+  /* stat rows: muted label + a value field (number input + unit, or auto text) */
+  .statline{display:flex;align-items:center;gap:8px}
   .statline .lblIn{
-    width:42%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
-    padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:10.5px;
-    text-transform:uppercase;letter-spacing:.5px;
+    width:38%;background:transparent;border:none;color:var(--ink-dim);
+    padding:3px 0;font-family:var(--mono);font-size:10px;
+    text-transform:uppercase;letter-spacing:.4px;
   }
-  .statline .valIn{
-    flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
-    padding:7px 8px;border-radius:6px;font-size:13px;font-family:var(--sans);
+  .statline .lblIn:focus{outline:none;box-shadow:inset 0 -1px 0 var(--accent)}
+  .statline .valfield{flex:1;display:flex;align-items:center;gap:6px}
+  .statline .valfield input[type=number]{
+    width:74px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    padding:6px 8px;border-radius:6px;font-family:var(--mono);font-size:12px;
   }
-  .statline input:focus{outline:none;border-color:var(--accent)}
-  .statline .valIn[readonly]{color:var(--ink-dim);background:var(--panel);cursor:not-allowed}
-  .statline .timefld{display:flex;align-items:center;gap:6px;padding:4px 8px}
-  .statline .timefld input{
-    width:46px;background:var(--bg);border:1px solid var(--line);color:var(--ink);
-    padding:5px 4px;border-radius:5px;font-family:var(--mono);font-size:13px;text-align:center;
-  }
-  .statline .timefld input:focus{outline:none;border-color:var(--accent)}
-  .statline .timefld .small{color:var(--ink-faint)}
+  .statline .valfield input[type=number]:focus{outline:none;border-color:var(--accent)}
+  .statline .valfield .small{color:var(--ink-faint)}
+  .statline .autoval{font-family:var(--mono);font-size:12px;color:var(--ink-dim)}
+  /* time keeps its narrow h/m steppers */
+  .statline .timefld input[type=number]{width:52px;text-align:center;padding:6px 4px}
   #statsPanel,#iconPanel{display:flex;flex-direction:column;gap:12px}
 
   .exports{display:flex;gap:10px}
@@ -339,15 +338,18 @@
           </select>
           <div class="statline">
             <input class="lblIn" id="statLabel1" type="text" value="Distance">
-            <input class="valIn" id="statVal1" type="text" placeholder="—">
+            <div class="valfield">
+              <input id="statVal1" type="number" min="0" step="0.1" placeholder="—">
+              <span class="small" id="statUnit1">mi</span>
+            </div>
           </div>
           <div class="statline">
             <input class="lblIn" id="statLabel2" type="text" value="Avg Speed">
-            <input class="valIn" id="statVal2" type="text" placeholder="auto" readonly title="Calculated from distance ÷ time">
+            <div class="valfield"><span class="autoval" id="statVal2">—</span></div>
           </div>
           <div class="statline">
             <input class="lblIn" id="statLabel3" type="text" value="Time">
-            <div class="valIn timefld">
+            <div class="valfield timefld">
               <input id="statHours" type="number" min="0" max="99" value="0"><span class="small">h</span>
               <input id="statMins" type="number" min="0" max="59" value="0"><span class="small">m</span>
             </div>
@@ -515,7 +517,7 @@
     units:$("units"), textColor:$("textColor"),
     statTitleSize:$("statTitleSize"), statValSize:$("statValSize"),
     statLabel1:$("statLabel1"), statVal1:$("statVal1"),
-    statLabel2:$("statLabel2"), statVal2:$("statVal2"),
+    statLabel2:$("statLabel2"),
     statLabel3:$("statLabel3"), statHours:$("statHours"), statMins:$("statMins"),
     iconSel:$("iconSel"), iconColor:$("iconColor"), iconSize:$("iconSize")
   };
@@ -728,31 +730,31 @@
   }
 
   // ---------- stats ----------
-  // Distance + time are user-controlled; avg speed is always derived.
+  // Distance is an editable number in the current unit; time is editable;
+  // avg speed is always derived (distance ÷ time) and shown read-only.
+  function distanceUnit(){ return ctrl.units.value==="imperial" ? "mi" : "km"; }
+  function speedUnit(){ return ctrl.units.value==="imperial" ? "mph" : "km/h"; }
+  function distanceKm(){
+    const n = parseFloat(ctrl.statVal1.value);
+    if(!isFinite(n)) return null;
+    return ctrl.units.value==="imperial" ? n*1.609344 : n;
+  }
   function autoStats(){
     if(!meta) return null;
     const imperial = ctrl.units.value === "imperial";
     const dist = imperial ? meta.distance/1609.344 : meta.distance/1000;
-    const distU = imperial ? "mi" : "km";
     const min = Math.round(meta.duration/60);
     return {
-      distance: (dist>=100?dist.toFixed(0):dist.toFixed(1))+" "+distU,
+      dist: dist>=100 ? Math.round(dist) : Math.round(dist*10)/10,
       h: Math.floor(min/60), m: min%60
     };
   }
   function fillStatFields(){
     const s = autoStats(); if(!s) return;
-    ctrl.statVal1.value = s.distance;
+    ctrl.statVal1.value = s.dist;
     ctrl.statHours.value = s.h;
     ctrl.statMins.value = s.m;
     updateAvgSpeed();
-  }
-  // Parse the distance field → kilometres (unit inferred from text or the Units control).
-  function parseDistanceKm(str){
-    const n = parseFloat(String(str).replace(/[^0-9.]/g,""));
-    if(!isFinite(n)) return null;
-    const isMiles = /mi/i.test(str) || (!/km/i.test(str) && ctrl.units.value==="imperial");
-    return isMiles ? n*1.609344 : n;
   }
   function timeHours(){
     return (parseInt(ctrl.statHours.value,10)||0) + (parseInt(ctrl.statMins.value,10)||0)/60;
@@ -763,19 +765,24 @@
     return h ? (h+"h "+m+"m") : (m+"m");
   }
   // Avg speed is read-only: recomputed from distance + time whenever either changes.
+  // The raw value ("56.1 mph") is cached on the element for the sticker; the panel
+  // shows it with a "· auto" hint.
   function updateAvgSpeed(){
-    const km = parseDistanceKm(ctrl.statVal1.value);
-    const hrs = timeHours();
-    if(km==null || hrs<=0){ ctrl.statVal2.value = ""; return; }
+    $("statUnit1").textContent = distanceUnit();
+    const el = $("statVal2");
+    const km = distanceKm(), hrs = timeHours();
+    if(km==null || hrs<=0){ el.textContent = "—"; el.dataset.speed = ""; return; }
     const imperial = ctrl.units.value==="imperial";
     const speed = (imperial ? km/1.609344 : km)/hrs;
-    ctrl.statVal2.value = (speed>=100?speed.toFixed(0):speed.toFixed(1))+" "+(imperial?"mph":"km/h");
+    const str = (speed>=100?speed.toFixed(0):speed.toFixed(1))+" "+speedUnit();
+    el.dataset.speed = str;
+    el.textContent = str + " · auto";
   }
   function getStatItems(){
     const out = [];
-    const d = ctrl.statVal1.value.trim();
-    if(d) out.push({label:ctrl.statLabel1.value.trim(), value:d});
-    const sp = ctrl.statVal2.value.trim();
+    const dn = ctrl.statVal1.value.trim();
+    if(dn) out.push({label:ctrl.statLabel1.value.trim(), value: dn+" "+distanceUnit()});
+    const sp = ($("statVal2").dataset.speed || "").trim();
     if(sp) out.push({label:ctrl.statLabel2.value.trim(), value:sp});
     const t = timeLabel();
     if(t) out.push({label:ctrl.statLabel3.value.trim(), value:t});
